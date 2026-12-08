@@ -43,67 +43,49 @@ double compute_vat(double amount, double vat_rate) {
     return amount * vat_rate;
 }
 
-/* Column layout of the bill table (78 characters wide) */
-#define DOUBLE_LINE "=============================================================================="
-#define SINGLE_LINE "------------------------------------------------------------------------------"
-#define ROW_FORMAT  "%-14s %9.2f %9.2f %8.2f %-3s %10.2f %8.2f %10.2f\n"
+/* Prints one metered utility row (Electricity, Gas, or Water) */
+void print_row(const char name[], Meter m, const char unit[],
+               double before, double vat) {
+    printf("%-14s %9.2f %9.2f %8.2f %-3s %10.2f %8.2f %10.2f\n",
+           name, m.prev, m.curr, m.curr - m.prev, unit, before, vat, before + vat);
+}
 
 void display_bill(Bill bill) {
-    double before, vat;
-    double total_before = 0.0;
-    double total_vat = 0.0;
+    /* 1. Compute amounts before tax (0 if service is not selected) */
+    double elec  = bill.has_elec    ? electricity_amount(bill.elec.curr - bill.elec.prev) : 0.0;
+    double gas   = bill.has_gas     ? gas_amount(bill.gas.curr - bill.gas.prev)           : 0.0;
+    double water = bill.has_water   ? water_amount(bill.water.curr - bill.water.prev)     : 0.0;
+    double tel   = bill.has_telecom ? phone_amount(bill.minutes, bill.mbps)               : 0.0;
 
-    printf("\n" DOUBLE_LINE "\n");
+    /* 2. Compute VAT and totals */
+    double elec_vat  = compute_vat(elec, ELEC_VAT);
+    double gas_vat   = compute_vat(gas, GAS_VAT);
+    double water_vat = compute_vat(water, WATER_VAT);
+    double tel_vat   = compute_vat(tel, TELECOM_VAT);
+
+    double total_before = elec + gas + water + tel;
+    double total_vat    = elec_vat + gas_vat + water_vat + tel_vat;
+
+    /* 3. Print header, selected service rows, and totals */
+    printf("\n==============================================================================\n");
     printf("                  UNIFIED UTILITY BILL (FACTURE UNIQUE)\n");
-    printf(DOUBLE_LINE "\n");
-    printf("Customer : %s\n", bill.name);
-    printf("Account  : %s\n", bill.account);
-    printf("Period   : %s\n", bill.period);
-    printf(SINGLE_LINE "\n");
+    printf("==============================================================================\n");
+    printf("Customer : %s\nAccount  : %s\nPeriod   : %s\n",
+           bill.name, bill.account, bill.period);
+    printf("------------------------------------------------------------------------------\n");
     printf("%-14s %9s %9s %12s %10s %8s %10s\n",
            "Service", "Prev Idx", "Curr Idx", "Consumption", "Before Tax", "VAT", "Total");
-    printf(SINGLE_LINE "\n");
+    printf("------------------------------------------------------------------------------\n");
 
-    if (bill.has_elec) {
-        before = electricity_amount(bill.elec.curr - bill.elec.prev);
-        vat = compute_vat(before, ELEC_VAT);
-        printf(ROW_FORMAT, "Electricity", bill.elec.prev, bill.elec.curr,
-               bill.elec.curr - bill.elec.prev, "kWh", before, vat, before + vat);
-        total_before += before;
-        total_vat += vat;
-    }
+    if (bill.has_elec)  print_row("Electricity", bill.elec,  "kWh", elec,  elec_vat);
+    if (bill.has_gas)   print_row("Gas",         bill.gas,   "m3",  gas,   gas_vat);
+    if (bill.has_water) print_row("Water",       bill.water, "m3",  water, water_vat);
+    if (bill.has_telecom)
+        printf("%-14s %9s %9s %4.0fm/%2dMbps %10.2f %8.2f %10.2f\n",
+               "Tel + Internet", "-", "-", bill.minutes, bill.mbps, tel, tel_vat, tel + tel_vat);
 
-    if (bill.has_gas) {
-        before = gas_amount(bill.gas.curr - bill.gas.prev);
-        vat = compute_vat(before, GAS_VAT);
-        printf(ROW_FORMAT, "Gas", bill.gas.prev, bill.gas.curr,
-               bill.gas.curr - bill.gas.prev, "m3", before, vat, before + vat);
-        total_before += before;
-        total_vat += vat;
-    }
-
-    if (bill.has_water) {
-        before = water_amount(bill.water.curr - bill.water.prev);
-        vat = compute_vat(before, WATER_VAT);
-        printf(ROW_FORMAT, "Water", bill.water.prev, bill.water.curr,
-               bill.water.curr - bill.water.prev, "m3", before, vat, before + vat);
-        total_before += before;
-        total_vat += vat;
-    }
-
-    if (bill.has_telecom) {
-        before = phone_amount(bill.minutes, bill.mbps);
-        vat = compute_vat(before, TELECOM_VAT);
-        /* No indices for telecom: show minutes and package instead */
-        printf("%-14s %9s %9s %4.0fm/%2dMbps %10.2f %8.2f %10.2f\n", "Tel + Internet",
-               "-", "-", bill.minutes, bill.mbps, before, vat, before + vat);
-        total_before += before;
-        total_vat += vat;
-    }
-
-    printf(SINGLE_LINE "\n");
-    /* 14 + 9 + 9 + 12 + 3 spaces = 47 characters before the "Before Tax" column */
-    printf("%-47s %10.2f %8.2f %10.2f\n", "TOTAL (DA)",
-           total_before, total_vat, total_before + total_vat);
-    printf(DOUBLE_LINE "\n\n");
+    printf("------------------------------------------------------------------------------\n");
+    printf("%-47s %10.2f %8.2f %10.2f\n",
+           "TOTAL (DA)", total_before, total_vat, total_before + total_vat);
+    printf("==============================================================================\n\n");
 }
