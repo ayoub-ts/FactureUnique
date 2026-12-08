@@ -23,7 +23,7 @@ void read_text(const char prompt[], char text[]) {
         clear_buffer();
 }
 
-/* Reads an integer strictly between min and max */
+/* Reads an integer between min and max (inclusive) */
 int read_int(const char prompt[], int min, int max) {
     int value, res;
     while (1) {
