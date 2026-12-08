@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include "bill.h"
 
 /* Computes cost across 3 progressive tiers */
@@ -43,47 +44,85 @@ double compute_vat(double amount, double vat_rate) {
     return amount * vat_rate;
 }
 
+/* Prints a right-aligned amount, using scientific notation if it exceeds width */
+void print_num(double val, int width) {
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%.2f", val);
+    if ((int)strlen(buf) > width)
+        snprintf(buf, sizeof(buf), "%.2e", val);
+    printf("%*s", width, buf);
+}
+
+/* Prints Before Tax, VAT, and Total columns for one row */
+void print_amounts(double ht, double vat) {
+    print_num(ht, 10);
+    printf("  ");
+    print_num(vat, 8);
+    printf("  ");
+    print_num(ht + vat, 10);
+    printf("\n");
+}
+
+/* Prints one metered utility row */
+void print_meter_row(const char name[], Meter m, const char unit[],
+                     double ht, double vat) {
+    printf("%-14s  ", name);
+    print_num(m.prev, 10);
+    printf("  ");
+    print_num(m.curr, 10);
+    printf("  ");
+    print_num(m.curr - m.prev, 8);
+    printf(" %-3s  ", unit);
+    print_amounts(ht, vat);
+}
+
+/* Prints the telephone and internet row */
+void print_telecom_row(double minutes, int mbps, double ht, double vat) {
+    char cons_buf[32];
+    snprintf(cons_buf, sizeof(cons_buf), "%.0fm/%dMbps", minutes, mbps);
+    if ((int)strlen(cons_buf) > 12)
+        snprintf(cons_buf, sizeof(cons_buf), "%.1em/%dM", minutes, mbps);
+    if ((int)strlen(cons_buf) > 12)
+        snprintf(cons_buf, sizeof(cons_buf), "%.0em/%dM", minutes, mbps);
+    printf("%-14s  %10s  %10s  %12s  ", "Tel + Internet", "-", "-", cons_buf);
+    print_amounts(ht, vat);
+}
+
 void display_bill(Bill bill) {
     double total_ht = 0.0;
     double total_vat = 0.0;
 
-    printf("\n==============================================================================\n");
-    printf("                      UNIFIED UTILITY BILL (FACTURE UNIQUE)\n");
-    printf("==============================================================================\n");
+    printf("\n======================================================================================\n");
+    printf("                         UNIFIED UTILITY BILL (FACTURE UNIQUE)\n");
+    printf("======================================================================================\n");
     printf("Customer : %s\n", bill.name);
     printf("Account  : %s\n", bill.account);
-    printf("Period   : %s\n\n", bill.period);
-
-    printf("%-14s %9s %9s %-12s %10s %8s %10s\n",
+    printf("Period   : %s\n", bill.period);
+    printf("--------------------------------------------------------------------------------------\n");
+    printf("%-14s  %10s  %10s  %12s  %10s  %8s  %10s\n",
            "Service", "Prev Idx", "Curr Idx", "Consumption", "Before Tax", "VAT", "Total");
-    printf("------------------------------------------------------------------------------\n");
+    printf("--------------------------------------------------------------------------------------\n");
 
     if (bill.has_elec) {
-        double cons = bill.elec.curr - bill.elec.prev;
-        double ht   = electricity_amount(cons);
-        double vat  = compute_vat(ht, ELEC_VAT);
-        printf("%-14s %9.2f %9.2f %8.2f %-3s %10.2f %8.2f %10.2f\n",
-               "Electricity", bill.elec.prev, bill.elec.curr, cons, "kWh", ht, vat, ht + vat);
+        double ht  = electricity_amount(bill.elec.curr - bill.elec.prev);
+        double vat = compute_vat(ht, ELEC_VAT);
+        print_meter_row("Electricity", bill.elec, "kWh", ht, vat);
         total_ht += ht;
         total_vat += vat;
     }
 
     if (bill.has_gas) {
-        double cons = bill.gas.curr - bill.gas.prev;
-        double ht   = gas_amount(cons);
-        double vat  = compute_vat(ht, GAS_VAT);
-        printf("%-14s %9.2f %9.2f %8.2f %-3s %10.2f %8.2f %10.2f\n",
-               "Gas", bill.gas.prev, bill.gas.curr, cons, "m3", ht, vat, ht + vat);
+        double ht  = gas_amount(bill.gas.curr - bill.gas.prev);
+        double vat = compute_vat(ht, GAS_VAT);
+        print_meter_row("Gas", bill.gas, "m3", ht, vat);
         total_ht += ht;
         total_vat += vat;
     }
 
     if (bill.has_water) {
-        double cons = bill.water.curr - bill.water.prev;
-        double ht   = water_amount(cons);
-        double vat  = compute_vat(ht, WATER_VAT);
-        printf("%-14s %9.2f %9.2f %8.2f %-3s %10.2f %8.2f %10.2f\n",
-               "Water", bill.water.prev, bill.water.curr, cons, "m3", ht, vat, ht + vat);
+        double ht  = water_amount(bill.water.curr - bill.water.prev);
+        double vat = compute_vat(ht, WATER_VAT);
+        print_meter_row("Water", bill.water, "m3", ht, vat);
         total_ht += ht;
         total_vat += vat;
     }
@@ -91,14 +130,13 @@ void display_bill(Bill bill) {
     if (bill.has_telecom) {
         double ht  = phone_amount(bill.minutes, bill.mbps);
         double vat = compute_vat(ht, TELECOM_VAT);
-        printf("%-14s %9s %9s %4.0fm/%2dMbps %10.2f %8.2f %10.2f\n",
-               "Tel + Internet", "-", "-", bill.minutes, bill.mbps, ht, vat, ht + vat);
+        print_telecom_row(bill.minutes, bill.mbps, ht, vat);
         total_ht += ht;
         total_vat += vat;
     }
 
-    printf("------------------------------------------------------------------------------\n");
-    printf("%-47s %10.2f %8.2f %10.2f\n",
-           "TOTAL (DA)", total_ht, total_vat, total_ht + total_vat);
-    printf("==============================================================================\n\n");
+    printf("--------------------------------------------------------------------------------------\n");
+    printf("%-52s  ", "TOTAL (DA)");
+    print_amounts(total_ht, total_vat);
+    printf("======================================================================================\n\n");
 }
