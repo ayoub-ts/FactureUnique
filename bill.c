@@ -1,5 +1,4 @@
 #include <stdio.h>
-#include <string.h>
 #include "bill.h"
 
 /* Computes cost across 3 progressive tiers */
@@ -44,99 +43,67 @@ double compute_vat(double amount, double vat_rate) {
     return amount * vat_rate;
 }
 
-/* Prints a right-aligned amount, using scientific notation if it exceeds width */
-void print_num(double val, int width) {
-    char buf[64];
-    snprintf(buf, sizeof(buf), "%.2f", val);
-    if ((int)strlen(buf) > width)
-        snprintf(buf, sizeof(buf), "%.2e", val);
-    printf("%*s", width, buf);
-}
-
-/* Prints Before Tax, VAT, and Total columns for one row */
-void print_amounts(double ht, double vat) {
-    print_num(ht, 10);
-    printf("  ");
-    print_num(vat, 8);
-    printf("  ");
-    print_num(ht + vat, 10);
-    printf("\n");
-}
-
-/* Prints one metered utility row */
-void print_meter_row(const char name[], Meter m, const char unit[],
-                     double ht, double vat) {
-    printf("%-14s  ", name);
-    print_num(m.prev, 10);
-    printf("  ");
-    print_num(m.curr, 10);
-    printf("  ");
-    print_num(m.curr - m.prev, 8);
-    printf(" %-3s  ", unit);
-    print_amounts(ht, vat);
-}
-
-/* Prints the telephone and internet row */
-void print_telecom_row(double minutes, int mbps, double ht, double vat) {
-    char cons_buf[32];
-    snprintf(cons_buf, sizeof(cons_buf), "%.0fm/%dMbps", minutes, mbps);
-    if ((int)strlen(cons_buf) > 12)
-        snprintf(cons_buf, sizeof(cons_buf), "%.1em/%dM", minutes, mbps);
-    if ((int)strlen(cons_buf) > 12)
-        snprintf(cons_buf, sizeof(cons_buf), "%.0em/%dM", minutes, mbps);
-    printf("%-14s  %10s  %10s  %12s  ", "Tel + Internet", "-", "-", cons_buf);
-    print_amounts(ht, vat);
-}
+/* Column layout of the bill table (78 characters wide) */
+#define DOUBLE_LINE "=============================================================================="
+#define SINGLE_LINE "------------------------------------------------------------------------------"
+#define ROW_FORMAT  "%-14s %9.2f %9.2f %8.2f %-3s %10.2f %8.2f %10.2f\n"
 
 void display_bill(Bill bill) {
-    double total_ht = 0.0;
+    double before, vat;
+    double total_before = 0.0;
     double total_vat = 0.0;
 
-    printf("\n======================================================================================\n");
-    printf("                         UNIFIED UTILITY BILL (FACTURE UNIQUE)\n");
-    printf("======================================================================================\n");
+    printf("\n" DOUBLE_LINE "\n");
+    printf("                  UNIFIED UTILITY BILL (FACTURE UNIQUE)\n");
+    printf(DOUBLE_LINE "\n");
     printf("Customer : %s\n", bill.name);
     printf("Account  : %s\n", bill.account);
     printf("Period   : %s\n", bill.period);
-    printf("--------------------------------------------------------------------------------------\n");
-    printf("%-14s  %10s  %10s  %12s  %10s  %8s  %10s\n",
+    printf(SINGLE_LINE "\n");
+    printf("%-14s %9s %9s %12s %10s %8s %10s\n",
            "Service", "Prev Idx", "Curr Idx", "Consumption", "Before Tax", "VAT", "Total");
-    printf("--------------------------------------------------------------------------------------\n");
+    printf(SINGLE_LINE "\n");
 
     if (bill.has_elec) {
-        double ht  = electricity_amount(bill.elec.curr - bill.elec.prev);
-        double vat = compute_vat(ht, ELEC_VAT);
-        print_meter_row("Electricity", bill.elec, "kWh", ht, vat);
-        total_ht += ht;
+        before = electricity_amount(bill.elec.curr - bill.elec.prev);
+        vat = compute_vat(before, ELEC_VAT);
+        printf(ROW_FORMAT, "Electricity", bill.elec.prev, bill.elec.curr,
+               bill.elec.curr - bill.elec.prev, "kWh", before, vat, before + vat);
+        total_before += before;
         total_vat += vat;
     }
 
     if (bill.has_gas) {
-        double ht  = gas_amount(bill.gas.curr - bill.gas.prev);
-        double vat = compute_vat(ht, GAS_VAT);
-        print_meter_row("Gas", bill.gas, "m3", ht, vat);
-        total_ht += ht;
+        before = gas_amount(bill.gas.curr - bill.gas.prev);
+        vat = compute_vat(before, GAS_VAT);
+        printf(ROW_FORMAT, "Gas", bill.gas.prev, bill.gas.curr,
+               bill.gas.curr - bill.gas.prev, "m3", before, vat, before + vat);
+        total_before += before;
         total_vat += vat;
     }
 
     if (bill.has_water) {
-        double ht  = water_amount(bill.water.curr - bill.water.prev);
-        double vat = compute_vat(ht, WATER_VAT);
-        print_meter_row("Water", bill.water, "m3", ht, vat);
-        total_ht += ht;
+        before = water_amount(bill.water.curr - bill.water.prev);
+        vat = compute_vat(before, WATER_VAT);
+        printf(ROW_FORMAT, "Water", bill.water.prev, bill.water.curr,
+               bill.water.curr - bill.water.prev, "m3", before, vat, before + vat);
+        total_before += before;
         total_vat += vat;
     }
 
     if (bill.has_telecom) {
-        double ht  = phone_amount(bill.minutes, bill.mbps);
-        double vat = compute_vat(ht, TELECOM_VAT);
-        print_telecom_row(bill.minutes, bill.mbps, ht, vat);
-        total_ht += ht;
+        before = phone_amount(bill.minutes, bill.mbps);
+        vat = compute_vat(before, TELECOM_VAT);
+        /* No indices for telecom: show minutes and package instead */
+        printf("%-14s %9s %9s %4.0fm/%2dMbps %10.2f %8.2f %10.2f\n", "Tel + Internet",
+               "-", "-", bill.minutes, bill.mbps, before, vat, before + vat);
+        total_before += before;
         total_vat += vat;
     }
 
-    printf("--------------------------------------------------------------------------------------\n");
-    printf("%-52s  ", "TOTAL (DA)");
-    print_amounts(total_ht, total_vat);
-    printf("======================================================================================\n\n");
+    printf(SINGLE_LINE "\n");
+    /* 14 + 9 + 9 + 12 + 3 spaces = 47 characters before the "Before Tax" column */
+    printf("%-47s %10.2f %8.2f %10.2f\n", "TOTAL (DA)",
+           total_before, total_vat, total_before + total_vat);
+    printf(DOUBLE_LINE "\n\n");
 }
