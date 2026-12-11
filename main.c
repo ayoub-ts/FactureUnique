@@ -19,7 +19,7 @@ void read_text(const char prompt[], char text[]) {
     size_t len = strlen(text);
     if (len > 0 && text[len - 1] == '\n')
         text[len - 1] = '\0';
-    else
+    else // The user typed more than 63 characters
         clear_buffer();
 }
 
