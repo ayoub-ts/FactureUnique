@@ -19,22 +19,22 @@ void read_text(const char prompt[], char text[]) {
     size_t len = strlen(text);
     if (len > 0 && text[len - 1] == '\n')
         text[len - 1] = '\0';
-    else // The user typed more than 63 characters
+    else
         clear_buffer();
 }
 
 /* Reads an integer between min and max (inclusive) */
 int read_int(const char prompt[], int min, int max) {
-    int value, res;
+    int value, result;
     while (1) {
         printf("%s", prompt);
-        res = scanf("%d", &value);
-        if (res == EOF) {
+        result = scanf("%d", &value);
+        if (result == EOF) {
             printf("\n");
             exit(0);
         }
         clear_buffer();
-        if (res == 1 && value >= min && value <= max)
+        if (result == 1 && value >= min && value <= max)
             return value;
         printf("  Invalid input. Enter a number between %d and %d.\n", min, max);
     }
@@ -43,16 +43,16 @@ int read_int(const char prompt[], int min, int max) {
 /* Reads a decimal number >= min */
 double read_double(const char prompt[], double min) {
     double value;
-    int res;
+    int result;
     while (1) {
         printf("%s", prompt);
-        res = scanf("%lf", &value);
-        if (res == EOF) {
+        result = scanf("%lf", &value);
+        if (result == EOF) {
             printf("\n");
             exit(0);
         }
         clear_buffer();
-        if (res == 1 && value >= min)
+        if (result == 1 && value >= min)
             return value;
         printf("  Invalid input. Enter a value >= %.2f.\n", min);
     }
