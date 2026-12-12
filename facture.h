@@ -1,5 +1,5 @@
-#ifndef BILL_H
-#define BILL_H
+#ifndef FACTURE_H
+#define FACTURE_H
 
 /* Electricity tariffs (Annex A) */
 #define ELEC_LIMIT_1        100.0
