@@ -2,11 +2,11 @@ CC = gcc
 CFLAGS = -Wall -Wextra -std=c11
 
 TARGET = facture_unique
-SRCS = main.c bill.c
+SRCS = main.c facture.c
 
 all: $(TARGET)
 
-$(TARGET): $(SRCS) bill.h
+$(TARGET): $(SRCS) facture.h
 	$(CC) $(CFLAGS) -o $(TARGET) $(SRCS)
 
 test: $(TARGET)

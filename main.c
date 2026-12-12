@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "bill.h"
+#include "facture.h"
 
 /* Discards leftover characters in the input buffer up to newline */
 void clear_buffer(void) {
